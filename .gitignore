@@ -1,0 +1,7 @@
+# never commit cookies (or their backups/temp files)
+cookies*.txt*
+*.cookies.txt*
+
+__pycache__/
+.pytest_cache/
+*.sqlite

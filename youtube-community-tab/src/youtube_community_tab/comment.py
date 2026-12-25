@@ -1,9 +1,8 @@
 import json
-from requests.utils import dict_from_cookiejar
 from base64 import urlsafe_b64encode
 
 from .requests_handler import requests_cache
-from .helpers.utils import safely_get_value_from_key, get_auth_header, CLIENT_VERSION
+from .helpers.utils import safely_get_value_from_key, get_auth_headers, get_client_version, get_browse_endpoint
 from .reply import Reply
 
 
@@ -71,9 +70,7 @@ class Comment(object):
         }
 
         # Add authorization header
-        current_cookies = dict_from_cookiejar(requests_cache.cookies)
-        if "SAPISID" in current_cookies:
-            headers["Authorization"] = get_auth_header(current_cookies["SAPISID"])
+        headers.update(get_auth_headers(requests_cache.cookies))
 
         if self.replies_continuation_token:
             headers.update(
@@ -81,7 +78,7 @@ class Comment(object):
                     "X-Goog-AuthUser": self.session_index,
                     "X-Origin": "https://www.youtube.com",
                     "X-Youtube-Client-Name": "1",
-                    "X-Youtube-Client-Version": CLIENT_VERSION
+                    "X-Youtube-Client-Version": get_client_version()
                 }
             )
 
@@ -89,7 +86,7 @@ class Comment(object):
                 "context": {
                     "client": {
                         "clientName": "WEB",
-                        "clientVersion": CLIENT_VERSION,
+                        "clientVersion": get_client_version(),
                         "originalUrl": Comment.FORMAT_URLS["POST"].format(self.post_id),
                         "visitorData": self.visitor_data
                     }
@@ -98,7 +95,7 @@ class Comment(object):
                 "clickTracking": {"clickTrackingParams": self.click_tracking_params}
             }
 
-            r = requests_cache.post(Comment.FORMAT_URLS["BROWSE_ENDPOINT"], json=json_body, expire_after=expire_after, headers=headers)
+            r = requests_cache.post(get_browse_endpoint(), json=json_body, expire_after=expire_after, headers=headers)
 
             data = r.json()
             append = data["onResponseReceivedEndpoints"][0]["appendContinuationItemsAction"]
@@ -205,9 +202,7 @@ class Comment(object):
         }
 
         # Add authorization header
-        current_cookies = dict_from_cookiejar(requests_cache.cookies)
-        if "SAPISID" in current_cookies:
-            headers["Authorization"] = get_auth_header(current_cookies["SAPISID"])
+        headers.update(get_auth_headers(requests_cache.cookies))
 
         c = Comment.get_fixed_comment_params(comment_id, post_id, channel_id)
 
@@ -215,14 +210,14 @@ class Comment(object):
             "context": {
                 "client": {
                     "clientName": "WEB",
-                    "clientVersion": CLIENT_VERSION,
+                    "clientVersion": get_client_version(),
                     "originalUrl": fixed_comment_url,
                 }
             },
             "continuation": c
         }
 
-        r = requests_cache.post(Comment.FORMAT_URLS["BROWSE_ENDPOINT"], json=json_body, expire_after=expire_after, headers=headers)
+        r = requests_cache.post(get_browse_endpoint(), json=json_body, expire_after=expire_after, headers=headers)
 
         comment_data = safely_get_value_from_key(
             r.json(), "onResponseReceivedEndpoints", 1, "reloadContinuationItemsCommand", "continuationItems", 0, "commentThreadRenderer"
@@ -289,15 +284,13 @@ class Comment(object):
             "x-origin": "https://www.youtube.com"
         }
 
-        current_cookies = dict_from_cookiejar(requests_cache.cookies)
-        if "SAPISID" in current_cookies:
-            headers["Authorization"] = get_auth_header(current_cookies["SAPISID"])
+        headers.update(get_auth_headers(requests_cache.cookies))
 
         json_body = {
             "context": {
                 "client": {
                     "clientName": "WEB",
-                    "clientVersion": CLIENT_VERSION
+                    "clientVersion": get_client_version()
                 }
             },
             "updateCommentParams": update_comment_params,
@@ -410,15 +403,13 @@ class Comment(object):
             "x-origin": "https://www.youtube.com"
         }
 
-        current_cookies = dict_from_cookiejar(requests_cache.cookies)
-        if "SAPISID" in current_cookies:
-            headers["Authorization"] = get_auth_header(current_cookies["SAPISID"])
+        headers.update(get_auth_headers(requests_cache.cookies))
 
         json_body = {
             "context": {
                 "client": {
                     "clientName": "WEB",
-                    "clientVersion": CLIENT_VERSION,
+                    "clientVersion": get_client_version(),
                 },
             },
             "actions": [

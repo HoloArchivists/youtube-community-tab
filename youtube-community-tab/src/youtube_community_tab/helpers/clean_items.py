@@ -19,12 +19,35 @@ def clean_content_text(content):
                 item.pop("navigationEndpoint")
             # hashtags
             elif "browseEndpoint" in item["navigationEndpoint"]:
-                item.pop("loggingDirectives")
+                item.pop("loggingDirectives", None)
                 safe_pop(item, "navigationEndpoint", "browseEndpoint", "params")
                 item["browseEndpoint"] = item["navigationEndpoint"]["browseEndpoint"]
                 item["browseEndpoint"]["url"] = item["navigationEndpoint"]["commandMetadata"]["webCommandMetadata"]["url"]
                 item.pop("navigationEndpoint")
+            # links to youtube videos: the playback config holds a googlevideo.com url with the
+            # downloader's ip address, the same block is already removed from video attachments
+            elif "watchEndpoint" in item["navigationEndpoint"]:
+                safe_pop(item, "navigationEndpoint", "watchEndpoint", "watchEndpointSupportedOnesieConfig")
     return content
+
+
+# keys holding per-request tracking tokens (request time and a request id YouTube can tie to the
+# session that downloaded the post); they carry nothing about the post itself
+TRACKING_KEYS = ("trackingParams", "clickTrackingParams")
+
+
+def strip_tracking(obj):
+    """Remove tracking tokens from a cleaned object, in place. Returns obj."""
+    if isinstance(obj, dict):
+        for key in TRACKING_KEYS:
+            obj.pop(key, None)
+        for value in obj.values():
+            strip_tracking(value)
+    elif isinstance(obj, list):
+        for value in obj:
+            strip_tracking(value)
+    return obj
+
 
 def clean_backstage_attachment(attachment):
     if attachment:
@@ -46,37 +69,21 @@ def clean_backstage_attachment(attachment):
                 attachment, "videoRenderer", "navigationEndpoint", "commandMetadata", "webCommandMetadata", "url"
             )
 
+            # runs that don't link to a channel (e.g. "A and B" on collaboration videos, which opens a
+            # "Collaborators" dialog) are left as YouTube sent them
             for long_by_line in safe(attachment, "videoRenderer", "longBylineText", "runs", default=[]):
-                if "browseEndpoint" in long_by_line["navigationEndpoint"]:
+                if safe(long_by_line, "navigationEndpoint", "browseEndpoint") is not None:
                     long_by_line["browseEndpoint"] = long_by_line["navigationEndpoint"]["browseEndpoint"]
-                else:
-                    browseEndpoints = []
-                    for list_item in safe(long_by_line, "navigationEndpoint", "showDialogCommand", "panelLoadingStrategy", "inlineContent", "dialogViewModel", "customContent", "listViewModel", "listItems", default=[]):
-                        browseEndpoints += list_item["listItemViewModel"]["rendererContext"]["commandContext"]["onTap"]["innertubeCommand"]["browseEndpoint"]
-                    if browseEndpoints:
-                        long_by_line["browseEndpoints"] = browseEndpoints
-                long_by_line.pop("navigationEndpoint")
+                    long_by_line.pop("navigationEndpoint")
 
             for short_by_line in safe(attachment, "videoRenderer", "shortBylineText", "runs", default=[]):
-                if "browseEndpoint" in short_by_line["navigationEndpoint"]:
+                if safe(short_by_line, "navigationEndpoint", "browseEndpoint") is not None:
                     short_by_line["browseEndpoint"] = short_by_line["navigationEndpoint"]["browseEndpoint"]
-                else:
-                    browseEndpoints = []
-                    for list_item in safe(short_by_line, "navigationEndpoint", "showDialogCommand", "panelLoadingStrategy", "inlineContent", "dialogViewModel", "customContent", "listViewModel", "listItems", default=[]):
-                        browseEndpoints += list_item["listItemViewModel"]["rendererContext"]["commandContext"]["onTap"]["innertubeCommand"]["browseEndpoint"]
-                    if browseEndpoints:
-                        short_by_line["browseEndpoints"] = browseEndpoints
-                short_by_line.pop("navigationEndpoint")
+                    short_by_line.pop("navigationEndpoint")
 
             for author in safe(attachment, "videoRenderer", "ownerText", "runs", default=[]):
-                if "browseEndpoint" in author["navigationEndpoint"]:
+                if safe(author, "navigationEndpoint", "browseEndpoint") is not None:
                     author["browseEndpoint"] = author["navigationEndpoint"]["browseEndpoint"]
-                else:
-                    browseEndpoints = []
-                    for list_item in safe(author, "navigationEndpoint", "showDialogCommand", "panelLoadingStrategy", "inlineContent", "dialogViewModel", "customContent", "listViewModel", "listItems", default=[]):
-                        browseEndpoints += list_item["listItemViewModel"]["rendererContext"]["commandContext"]["onTap"]["innertubeCommand"]["browseEndpoint"]
-                    if browseEndpoints:
-                        author["browseEndpoints"] = browseEndpoints
 
             for value in [
                 "publishedTimeText",
